@@ -37,10 +37,10 @@ jobs:
           Native binaries for arm64-v8a and x86_64, built from commit ${GITHUB_SHA} with NDK ${NDK_VERSION}:
           ECL ${ECL_VERSION}, Maxima ${MAXIMA_VERSION}, gnuplot ${GNUPLOT_VERSION}, saclib ${SACLIB_VERSION}, QEPCAD B ${QEPCAD_VERSION}.
 
-          To use it in Maxima-on-Android, set in native/prebuilt.properties:
+          To use it in Maxima-on-Android, set in app/build.gradle.kts:
 
-              tag=${TAG}
-              sha256=${sha}
+              val nativeTag = "${TAG}"
+              val nativeSha256 = "${sha}"
 
           The source archives below are the unmodified upstream sources; the patches and
           build scripts are under native/ at ${GITHUB_SHA}.
