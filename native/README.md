@@ -31,7 +31,6 @@ lisp/                  driver that cross compiles Maxima with ECL
 patches/<project>/     our changes to upstream sources, applied in order
 additions/             files shipped in additions.zip that come from neither
                        upstream archive (qepmax, GPL v2)
-prebuilt.properties    which published bundle the app build downloads
 ```
 
 Build output goes to `.build/` (work tree, cached between runs) and `out/`.
@@ -59,23 +58,25 @@ assets/MathJax-<version>/
 
 ## Using a build in the app
 
-The app build (`app/build.gradle`, `prepare<Variant>NativeBundle`) unpacks
+The app build (`app/build.gradle.kts`, `prepare<Variant>NativeBundle`) unpacks
 `moa-native.zip` into generated `jniLibs`/`assets` source directories.
 
-* By default it downloads the GitHub Release named in `prebuilt.properties`,
-  verifies its SHA-256 and caches it in `~/.gradle/caches/moa-native/`.
-* To use a local build: `./gradlew assembleDebug -Pmoa.nativeDir=native/out`
-  (or put `moa.nativeDir=native/out` in `~/.gradle/gradle.properties`).
+* By default it downloads the GitHub Release configured by `nativeTag` and
+  `nativeSha256` in `app/build.gradle.kts`, verifies its SHA-256 and caches it
+  in `~/.gradle/caches/moa-native/`.
+* To use a local build: `./gradlew assembleDebug -Pmoa.nativeDir=<dir>`
+  (or put `moa.nativeDir=<dir>` in `~/.gradle/gradle.properties`), where `<dir>`
+  contains `moa-native.zip`.
 
 ## Publishing a release
 
-1. Push a tag `native-maxima-<maxima version>-<build>`, e.g.
-   `native-maxima-5.50.0-1`; increase the build number when anything else
-   changes (another component, a patch, the NDK). The `native` workflow builds
-   everything and creates a release with `moa-native.zip`, its checksum and the
-   upstream source archives.
-2. Put the tag and the SHA-256 from the release notes into `prebuilt.properties`
-   and commit.
+1. Push a tag matching `r*`, e.g. `r1`, `r2`; bump the tag number whenever
+   anything changes (a component, a patch, the build scripts or the NDK). The
+   `native` workflow builds everything and creates a release with
+   `moa-native.zip`, its checksum and the upstream source archives.
+2. Update `nativeTag` and `nativeSha256` in `app/build.gradle.kts` in the
+   `Maxima-on-Android` repository using the values from the release notes, and
+   commit.
 
 ## How the pieces are built
 
@@ -96,7 +97,8 @@ terminal disabled. The C++ runtime is linked statically.
 **The manual** is built from the same Maxima sources with Maxima's own
 `build_html.sh` (makeinfo, plus the category pages generated with the host
 ECL), one directory per language. Its formulas use the app's MathJax instead
-of MathJax 3 from a CDN, and the figures are shared by all languages.
+of MathJax 3 from a CDN, `tex2jax_ignore` is stripped from `<body>` so MathJax 2
+processes Maxima's bare formulas, and the figures are shared by all languages.
 
 **MathJax** 2.7.9 is the release archive, reduced to what the app's pages use
 (config `TeX-AMS-MML_SVG`, SVG output with the TeX and Neo-Euler fonts).
