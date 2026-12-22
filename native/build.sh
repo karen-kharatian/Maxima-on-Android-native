@@ -312,6 +312,17 @@ stage_docs() {
     rm -f "$dest"/*/maxima_singlepage.html
     # The figures are shared by all languages: maxima-doc/figures.
     sed -i -E 's#src="(\./)?figures/#src="../figures/#g' "$dest"/*/*.html
+    # GNU Texinfo 7.1 adds class="tex2jax_ignore" to <body>, which hides bare
+    # $$...$$ and \(...\) formulas emitted by Maxima's doc macros without
+    # tex2jax_process. MathJax 2 ignores the Texinfo MathJax 3 config block,
+    # so <pre> and <code> stay skipped by default.
+    sed -i -E \
+        -e 's#^([[:space:]]*<body[^>]*)[[:space:]]+class="tex2jax_ignore"#\1#' \
+        -e 's#^([[:space:]]*<body[^>]*class="[^"]*)[[:space:]]+tex2jax_ignore([^[:alnum:]_-])#\1\2#' \
+        -e 's#^([[:space:]]*<body[^>]*class=")tex2jax_ignore[[:space:]]+#\1#' \
+        "$dest"/*/*.html
+    ! grep -Eq '^[[:space:]]*<body[^>]*class="([^"]*[[:space:]])?tex2jax_ignore([[:space:]]|")' "$dest"/*/*.html \
+        || die "could not strip tex2jax_ignore from <body>"
 }
 
 stage_mathjax() {
