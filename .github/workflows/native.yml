@@ -1,0 +1,51 @@
+name: native
+
+on:
+  push:
+    tags: ['r*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: native/docker-build.sh all
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moa-native
+          path: |
+            native/out/moa-native.zip
+            native/out/moa-native.zip.sha256
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          . native/versions.env
+          sha=$(cut -d' ' -f1 native/out/moa-native.zip.sha256)
+          cat > notes.md <<NOTES
+          Native binaries for arm64-v8a and x86_64, built from commit ${GITHUB_SHA} with NDK ${NDK_VERSION}:
+          ECL ${ECL_VERSION}, Maxima ${MAXIMA_VERSION}, gnuplot ${GNUPLOT_VERSION}, saclib ${SACLIB_VERSION}, QEPCAD B ${QEPCAD_VERSION}.
+
+          To use it in Maxima-on-Android, set in native/prebuilt.properties:
+
+              tag=${TAG}
+              sha256=${sha}
+
+          The source archives below are the unmodified upstream sources; the patches and
+          build scripts are under native/ at ${GITHUB_SHA}.
+          NOTES
+          title="Native Bundle ${TAG} (Maxima ${MAXIMA_VERSION}, ECL ${ECL_VERSION}, gnuplot ${GNUPLOT_VERSION}, QEPCAD B ${QEPCAD_VERSION})"
+          gh release create "$TAG" --title "$title" --notes-file notes.md \
+            native/out/moa-native.zip native/out/moa-native.zip.sha256 \
+            native/.build/dl/*
