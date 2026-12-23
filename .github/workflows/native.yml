@@ -35,7 +35,7 @@ jobs:
           sha=$(cut -d' ' -f1 native/out/moa-native.zip.sha256)
           cat > notes.md <<NOTES
           Native binaries for arm64-v8a and x86_64, built from commit ${GITHUB_SHA} with NDK ${NDK_VERSION}:
-          ECL ${ECL_VERSION}, Maxima ${MAXIMA_VERSION}, gnuplot ${GNUPLOT_VERSION}, saclib ${SACLIB_VERSION}, QEPCAD B ${QEPCAD_VERSION}.
+          Maxima ${MAXIMA_VERSION}, ECL ${ECL_VERSION}, gnuplot ${GNUPLOT_VERSION}, MathJax ${MATHJAX_VERSION}, QEPCAD B ${QEPCAD_VERSION}, saclib ${SACLIB_VERSION}.
 
           To use it in Maxima-on-Android, set in app/build.gradle.kts:
 
@@ -45,7 +45,7 @@ jobs:
           The source archives below are the unmodified upstream sources; the patches and
           build scripts are under native/ at ${GITHUB_SHA}.
           NOTES
-          title="Native Bundle ${TAG} (Maxima ${MAXIMA_VERSION}, ECL ${ECL_VERSION}, gnuplot ${GNUPLOT_VERSION}, QEPCAD B ${QEPCAD_VERSION})"
+          title="Native Bundle ${TAG}"
           gh release create "$TAG" --title "$title" --notes-file notes.md \
             native/out/moa-native.zip native/out/moa-native.zip.sha256 \
             native/.build/dl/*
