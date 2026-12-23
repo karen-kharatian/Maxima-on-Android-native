@@ -96,12 +96,17 @@ terminal disabled. The C++ runtime is linked statically.
 
 **The manual** is built from the same Maxima sources with Maxima's own
 `build_html.sh` (makeinfo, plus the category pages generated with the host
-ECL), one directory per language. Its formulas use the app's MathJax instead
-of MathJax 3 from a CDN, `tex2jax_ignore` is stripped from `<body>` so MathJax 2
-processes Maxima's bare formulas, and the figures are shared by all languages.
+ECL), one directory per language. Its formulas use the app's local MathJax 4
+instead of a CDN, `tex2jax_ignore` is stripped from `<body>` so MathJax
+processes Maxima's bare formulas, Texinfo's `skipHtmlTags` override for `<pre>`
+is removed so literal `tex()` examples stay untouched, the menu and SRE
+accessibility features are disabled for offline WebView use,
+`loader.paths.fonts` points at the bundled `mathjax-newcm` font chunks, and
+the figures are shared by all languages.
 
-**MathJax** 2.7.9 is the release archive, reduced to what the app's pages use
-(config `TeX-AMS-MML_SVG`, SVG output with the TeX and Neo-Euler fonts).
+**MathJax** 4.1.3 uses `tex-mml-svg.js` together with the TeX/MathML
+extensions and UI helpers from `mathjax/MathJax`, and the dynamic SVG glyph
+chunks from `@mathjax/mathjax-newcm-font` (default MathJax 4 font, offline).
 
 **saclib/QEPCAD** use their own makefiles; `build.sh` passes the NDK
 compilers and archiver. Both are compiled with `-fsigned-char` because they
