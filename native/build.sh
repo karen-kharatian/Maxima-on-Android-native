@@ -20,6 +20,7 @@
 #   clean     remove native/.build and native/out
 #
 # ABIs default to $ABIS from versions.env.
+
 set -euo pipefail
 
 NATIVE=$(cd "$(dirname "$0")" && pwd)
@@ -213,14 +214,12 @@ stage_qepcad() {
         ln -sf "$RANLIB" "$shim/ranlib"
         export PATH=$shim:$PATH
         export saclib=$dir/saclib qe=$dir/qesource
-
         (cd "$saclib/sysdep/android" && bash ./install)
         (cd "$saclib" && bash bin/mkproto && bash bin/mkmake)
         # Both were written for platforms where char is signed (it is not on
         # arm64), e.g. QEPCAD stores EOF in char arrays.
         make -C "$saclib/lib/objo" CC="$CC" SACFLAG="-O2 -fsigned-char" EXTENSION=o \
             AR="$AR" RANLIB="$RANLIB"
-
         # QEPCAD compiles its .c files as C++; C++17 dropped `register`.
         local qflags="-O2 -std=gnu++14 -fsigned-char -fPIC -w -D__CORRECT_ISO_CPP_STRINGS_H_PROTO"
         make -C "$qe/extensions" opt CCo="$CXX" FLAGSo="$qflags" SUBMAKEFLAGS=-j1
@@ -264,7 +263,6 @@ stage_package_data() {
     cp -a "$msrc/share" "$msrc/demo" "$msrc/lisp-utils" "$stage/maxima-$MAXIMA_VERSION/"
     (cd "$stage" && rm -f "$OUT/maxima-$MAXIMA_VERSION.zip" &&
         zip -qr -X "$OUT/maxima-$MAXIMA_VERSION.zip" "maxima-$MAXIMA_VERSION")
-
     local add=$stage/additions
     mkdir -p "$add"
     cp -a "$NATIVE/additions/." "$add/"
@@ -328,16 +326,20 @@ stage_docs() {
     # Replace it to keep <pre> skipped and disable the MathJax 4 menu and SRE
     # accessibility features, which are unused offline in the app WebView and
     # would otherwise try to load sre/mathmaps/*.json or a Web Worker.
+    # Note: ui/menu overrides options.enable* from menuOptions.settings, so both
+    # must be set to false to prevent the speech worker from starting on file://.
     # Also point loader.paths.fonts at the bundled mathjax-newcm font files so
     # dynamic glyph chunks load locally instead of from jsDelivr.
     sed -i \
         -e "s|^MathJax = {|MathJax = { loader: { paths: { fonts: '[mathjax]/fonts' } },|" \
-        -e "s|skipHtmlTags: {'\\[-\\]': \\['pre'\\]},|enableMenu: false, enableEnrichment: false, enableSpeech: false, enableBraille: false, enableExplorer: false, enableComplexity: false,|" \
+        -e "s|skipHtmlTags: {'\\[-\\]': \\['pre'\\]},|enableMenu: false, enableEnrichment: false, enableSpeech: false, enableBraille: false, enableExplorer: false, enableComplexity: false, menuOptions: { settings: { enrich: false, speech: false, braille: false, collapsible: false, assistiveMml: false } },|" \
         "$dest"/*/*.html
     ! grep -Fq "skipHtmlTags: {'[-]': ['pre']}" "$dest"/*/*.html \
         || die "could not drop skipHtmlTags override for <pre>"
     grep -Fq "enableMenu: false" "$dest"/*/*.html \
         || die "could not disable MathJax menu and accessibility options"
+    grep -Fq "menuOptions: { settings: { enrich: false" "$dest"/*/*.html \
+        || die "could not disable MathJax menuOptions accessibility settings"
     grep -Fq "fonts: '[mathjax]/fonts'" "$dest"/*/*.html \
         || die "could not configure local MathJax font path"
 }
