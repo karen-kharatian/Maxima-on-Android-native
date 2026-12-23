@@ -84,6 +84,7 @@ stage_fetch() {
     fetch_one SACLIB
     fetch_one QEPCAD
     fetch_one MATHJAX
+    fetch_one MATHJAX_NEWCM_FONT
 }
 
 # unpack <name> <destdir>: fresh copy of the source tree with our patches applied.
@@ -293,8 +294,8 @@ stage_docs() {
         for l in $MANUAL_LANGS; do langopts="$langopts --enable-lang-$l"; done
         ./configure --enable-ecl --with-ecl="$HOST_PREFIX/bin/ecl" \
             --prefix=/maxima --enable-build-docs $langopts
-        # Formulas: the app's local MathJax 2 instead of MathJax 3 from a CDN.
-        sed -i "s|HTML_MATH=mathjax\"|HTML_MATH=mathjax -c MATHJAX_SCRIPT=file:///android_asset/MathJax-$MATHJAX_VERSION/MathJax.js?config=TeX-AMS-MML_SVG\"|" \
+        # Formulas: the app's local MathJax 4 instead of MathJax 3 from a CDN.
+        sed -i "s|HTML_MATH=mathjax\"|HTML_MATH=mathjax -c MATHJAX_SCRIPT=file:///android_asset/MathJax-$MATHJAX_VERSION/tex-mml-svg.js\"|" \
             doc/info/build_html.sh
         grep -q "MATHJAX_SCRIPT=file:" doc/info/build_html.sh || die "could not set MATHJAX_SCRIPT"
         make -C doc/info index.html
@@ -314,8 +315,7 @@ stage_docs() {
     sed -i -E 's#src="(\./)?figures/#src="../figures/#g' "$dest"/*/*.html
     # GNU Texinfo 7.1 adds class="tex2jax_ignore" to <body>, which hides bare
     # $$...$$ and \(...\) formulas emitted by Maxima's doc macros without
-    # tex2jax_process. MathJax 2 ignores the Texinfo MathJax 3 config block,
-    # so <pre> and <code> stay skipped by default.
+    # tex2jax_process.
     sed -i -E \
         -e 's#^([[:space:]]*<body[^>]*)[[:space:]]+class="tex2jax_ignore"#\1#' \
         -e 's#^([[:space:]]*<body[^>]*class="[^"]*)[[:space:]]+tex2jax_ignore([^[:alnum:]_-])#\1\2#' \
@@ -323,27 +323,45 @@ stage_docs() {
         "$dest"/*/*.html
     ! grep -Eq '^[[:space:]]*<body[^>]*class="([^"]*[[:space:]])?tex2jax_ignore([[:space:]]|")' "$dest"/*/*.html \
         || die "could not strip tex2jax_ignore from <body>"
+    # GNU Texinfo 7.1 also emits skipHtmlTags: {'[-]': ['pre']}, which lets
+    # MathJax 4 scan <pre> blocks and breaks literal tex() examples ($$...$$).
+    # Replace it to keep <pre> skipped and disable the MathJax 4 menu and SRE
+    # accessibility features, which are unused offline in the app WebView and
+    # would otherwise try to load sre/mathmaps/*.json or a Web Worker.
+    # Also point loader.paths.fonts at the bundled mathjax-newcm font files so
+    # dynamic glyph chunks load locally instead of from jsDelivr.
+    sed -i \
+        -e "s|^MathJax = {|MathJax = { loader: { paths: { fonts: '[mathjax]/fonts' } },|" \
+        -e "s|skipHtmlTags: {'\\[-\\]': \\['pre'\\]},|enableMenu: false, enableEnrichment: false, enableSpeech: false, enableBraille: false, enableExplorer: false, enableComplexity: false,|" \
+        "$dest"/*/*.html
+    ! grep -Fq "skipHtmlTags: {'[-]': ['pre']}" "$dest"/*/*.html \
+        || die "could not drop skipHtmlTags override for <pre>"
+    grep -Fq "enableMenu: false" "$dest"/*/*.html \
+        || die "could not disable MathJax menu and accessibility options"
+    grep -Fq "fonts: '[mathjax]/fonts'" "$dest"/*/*.html \
+        || die "could not configure local MathJax font path"
 }
 
 stage_mathjax() {
     local dest=$BUILD/mathjax/MathJax-$MATHJAX_VERSION
-    [ -f "$dest/MathJax.js" ] && return 0
+    [ -f "$dest/tex-mml-svg.js" ] && \
+        [ -d "$dest/fonts/mathjax-newcm-font/svg/dynamic" ] && return 0
     stage_fetch
     log "Unpacking MathJax $MATHJAX_VERSION"
     local src=$BUILD/mathjax/src
+    local newcm=$BUILD/mathjax/newcm-font
     unpack MATHJAX "$src"
+    unpack MATHJAX_NEWCM_FONT "$newcm"
     rm -rf "$dest"
-    mkdir -p "$dest"
-    # The app's pages load config TeX-AMS-MML_SVG with the TeX (manual) and
-    # Neo-Euler (console) SVG fonts. Leave out the web fonts in fonts/
-    # (~30000 files), the HTML-CSS output and the other configs and fonts.
-    cp -a "$src/MathJax.js" "$src/LICENSE" "$src/extensions" \
-        "$src/jax" "$src/localization" "$dest/"
-    mkdir -p "$dest/config"
-    cp -a "$src/config/TeX-AMS-MML_SVG.js" "$src/config/local" "$dest/config/"
-    rm -rf "$dest/jax/output/HTML-CSS"
-    find "$dest/jax/output/SVG/fonts" -mindepth 1 -maxdepth 1 \
-        ! -name TeX ! -name Neo-Euler -exec rm -rf {} +
+    mkdir -p "$dest/fonts/mathjax-newcm-font"
+    # Ship the default tex-mml-svg.js component (mathjax-newcm core glyphs),
+    # TeX/MathML extensions, UI helpers (no-dark-mode, safe), and all dynamic
+    # SVG glyph chunks for offline rendering.
+    cp -a "$src/LICENSE" "$src/tex-mml-svg.js" "$src/input" "$src/ui" "$dest/"
+    rm -f "$dest/input/tex.js" "$dest/input/tex-base.js" \
+        "$dest/input/mml.js" "$dest/input/asciimath.js"
+    rm -f "$dest/ui/menu.js" "$dest/ui/lazy.js"
+    cp -a "$newcm/svg" "$dest/fonts/mathjax-newcm-font/"
 }
 
 # Single archive consumed by the app build (app/build.gradle) and published
