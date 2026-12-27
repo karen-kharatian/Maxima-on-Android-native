@@ -1,0 +1,16 @@
+Fix chained comparison in BEGINQEPCAD.c.
+
+NDK r30's Clang turns -Wparentheses on chained comparisons into a hard
+error even with -w. Fix `10 <= tmp <= 512` to `10 <= tmp && tmp <= 512`.
+
+--- a/source/main/BEGINQEPCAD.c
++++ b/source/main/BEGINQEPCAD.c
+@@ -52,7 +52,7 @@
+   if (isStdoutTerm == 0 && isatty(0))
+   {
+     int tmp = system("bash -c 'exit $(stty size | cut -d\" \" -f2)'");
+     tmp = WEXITSTATUS(tmp);
+-    if (10 <= tmp <= 512)
++    if (10 <= tmp && tmp <= 512)
+       cols = tmp;
+   }
