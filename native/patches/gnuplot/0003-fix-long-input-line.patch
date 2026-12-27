@@ -1,0 +1,24 @@
+Bug #2906: Fix truncation of very long command lines on input.
+
+Combines upstream branch-6-0-stable commits 93a256 and 3a8b8d.
+If fgets() fills the input buffer before reaching the end of the line,
+extend_input_line() resized the buffer in 6.0.5/6.0.6 without continuing
+the loop to read the remainder of the line. Check for a trailing newline
+so a line that exactly fills the buffer is not merged with the next line.
+
+--- a/src/misc.c
++++ b/src/misc.c
+@@ -327,7 +327,12 @@
+ 		    left = gp_input_line_len - len;
+ 		    if (left <= MAX_LINE_LEN) {
+ 			extend_input_line();
+-			left = gp_input_line_len - len;
++			/* Test if read ended early due to full buffer */
++			if (left <= 1 && (gp_input_line[len-1] != '\n')) {
++			    start = len;
++			    left = gp_input_line_len - start;
++			    continue;
++			}
+ 		    }
+ 		} else if (datablock_input_line) {
+ 		    int chunk_len = strlen(*datablock_input_line);
