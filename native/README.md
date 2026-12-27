@@ -137,3 +137,4 @@ All binaries depend only on Android system libraries (`libc`, `libm`, `libdl`,
   Linux/x86_64).
 * `qepcad/0001-android-no-readline.patch`: the NDK has no readline; QEPCAD B
   only uses it for terminal input, which the app never provides.
+* `qepcad/0002-fix-chained-comparison.patch`: Fix chained comparison in BEGINQEPCAD.c.
